@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
 
@@ -26,10 +27,16 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
     };
   }, [isOpen]);
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+        >
           {/* Blurred Dark Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
@@ -37,7 +44,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/70 backdrop-blur-md"
+            className="absolute inset-0 bg-black/75 backdrop-blur-md"
           />
 
           {/* iOS Sheet Panel */}
@@ -51,7 +58,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
               stiffness: 360,
               mass: 0.85,
             }}
-            className="relative w-full max-w-[460px] max-h-[88dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-gradient-to-b from-[#191920] to-[#101014] border border-white/10 shadow-[0_-16px_48px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.08)] overflow-hidden"
+            className="relative w-full max-w-[460px] max-h-[88dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] bg-gradient-to-b from-[#191924] to-[#0F1017] border border-white/10 shadow-[0_-16px_48px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.08)] overflow-hidden"
           >
             {/* Drag Handle */}
             <div className="flex justify-center pt-2.5 pb-1 shrink-0">
@@ -87,6 +94,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 };

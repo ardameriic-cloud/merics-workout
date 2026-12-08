@@ -14,22 +14,33 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
   onChangeTab,
   isCoach = false,
 }) => {
-  const [isInputFocused, setIsInputFocused] = useState(false);
+  const [shouldHide, setShouldHide] = useState(false);
 
-  // Mobilde klavye açıldığında (input focus) alt menüyü gizle ki yazılan alanı kapatmasın
+  // Mobilde klavye açıldığında veya bir BottomSheet açıkken alt menüyü gizle
   useEffect(() => {
-    const checkFocus = () => {
+    const checkState = () => {
       const el = document.activeElement;
       const tag = el?.tagName;
-      setIsInputFocused(tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT');
+      const inputFocused =
+        tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+      const dialogOpen = Boolean(document.querySelector('[role="dialog"]'));
+      setShouldHide(inputFocused || dialogOpen);
     };
+
     const handleBlur = () => {
-      window.setTimeout(checkFocus, 60);
+      window.setTimeout(checkState, 60);
     };
-    document.addEventListener('focusin', checkFocus);
+
+    const observer = new MutationObserver(checkState);
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    document.addEventListener('focusin', checkState);
     document.addEventListener('focusout', handleBlur);
+    checkState();
+
     return () => {
-      document.removeEventListener('focusin', checkFocus);
+      observer.disconnect();
+      document.removeEventListener('focusin', checkState);
       document.removeEventListener('focusout', handleBlur);
     };
   }, []);
@@ -54,13 +65,13 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
   return (
     <div
       className={`fixed left-0 right-0 bottom-dock-safe z-30 flex justify-center px-3 pointer-events-none transition-all duration-200 ${
-        isInputFocused ? 'opacity-0 translate-y-6' : 'opacity-100 translate-y-0'
+        shouldHide ? 'opacity-0 translate-y-6' : 'opacity-100 translate-y-0'
       }`}
     >
       <nav
         aria-label="Ana Navigasyon"
         className={`${
-          isInputFocused ? 'pointer-events-none' : 'pointer-events-auto'
+          shouldHide ? 'pointer-events-none' : 'pointer-events-auto'
         } flex items-center gap-0.5 p-1.5 rounded-full backdrop-blur-2xl bg-[#161522]/88 border border-white/12 shadow-[0_16px_42px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,255,255,0.1)]`}
       >
         {tabs.map((tab) => {
