@@ -1,0 +1,79 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: #06070b;
+  color: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+  overscroll-behavior-y: none;
+}
+
+/* iPhone Safari input focus zoom engelleme (minimum 16px) */
+input,
+textarea,
+select {
+  font-size: 16px !important;
+}
+
+/* Rakamlar için İsviçre saat hassasiyeti */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Kaydırma çubuklarını gizle */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Midnight Carbon Cam Kart Yüzeyi */
+.obsidian-card {
+  background: linear-gradient(165deg, rgba(25, 24, 38, 0.92) 0%, rgba(14, 15, 22, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 20px 44px -14px rgba(0, 0, 0, 0.88);
+  backdrop-filter: blur(22px);
+}
+
+.obsidian-card-subtle {
+  background: linear-gradient(165deg, rgba(29, 28, 44, 0.72) 0%, rgba(16, 17, 25, 0.88) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Safe-area yardımcı sınıfları */
+.pt-safe {
+  padding-top: max(14px, env(safe-area-inset-top, 14px));
+}
+
+.pb-safe {
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 16px));
+}
+
+.bottom-dock-safe {
+  bottom: max(16px, env(safe-area-inset-bottom, 16px));
+}

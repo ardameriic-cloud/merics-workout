@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgGrad" cx="50%" cy="28%" r="75%">
+      <stop offset="0%" stop-color="#19162B" />
+      <stop offset="55%" stop-color="#0B0B14" />
+      <stop offset="100%" stop-color="#06070B" />
+    </radialGradient>
+    <radialGradient id="ambientGlow" cx="50%" cy="48%" r="44%">
+      <stop offset="0%" stop-color="#7C5CFF" stop-opacity="0.28" />
+      <stop offset="60%" stop-color="#00E599" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#06070B" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="accentGrad" x1="15%" y1="85%" x2="85%" y2="15%">
+      <stop offset="0%" stop-color="#7C5CFF" />
+      <stop offset="52%" stop-color="#A78BFA" />
+      <stop offset="100%" stop-color="#00E599" />
+    </linearGradient>
+    <linearGradient id="plateGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#A78BFA" />
+      <stop offset="100%" stop-color="#7C5CFF" />
+    </linearGradient>
+    <filter id="softGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="10" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Deep Midnight Carbon Base -->
+  <rect width="512" height="512" fill="url(#bgGrad)" />
+  <rect width="512" height="512" fill="url(#ambientGlow)" />
+
+  <!-- Subtle Precision Ring -->
+  <circle
+    cx="256"
+    cy="256"
+    r="150"
+    fill="none"
+    stroke="url(#accentGrad)"
+    stroke-width="3"
+    stroke-opacity="0.24"
+  />
+
+  <!-- Minimalist Geometric Barbell + Rising Strength Pulse -->
+  <g filter="url(#softGlow)">
+    <rect x="116" y="216" width="20" height="80" rx="10" fill="url(#plateGrad)" opacity="0.88" />
+    <rect x="144" y="194" width="26" height="124" rx="13" fill="url(#plateGrad)" />
+    <rect x="376" y="216" width="20" height="80" rx="10" fill="url(#plateGrad)" opacity="0.88" />
+    <rect x="342" y="194" width="26" height="124" rx="13" fill="url(#plateGrad)" />
+    <path
+      d="M170 256 L214 256 L236 226 L266 286 L292 242 L310 256 L342 256"
+      fill="none"
+      stroke="url(#accentGrad)"
+      stroke-width="18"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </g>
+</svg>

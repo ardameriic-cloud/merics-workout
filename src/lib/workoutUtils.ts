@@ -1,0 +1,84 @@
+import type { WorkoutDay, WorkoutSet } from '../types/workout';
+
+export function createId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export function normalizeExerciseName(name: string): string {
+  return name
+    .trim()
+    .toLocaleLowerCase('tr-TR')
+    .replace(/\s+/g, ' ');
+}
+
+export function parseNumeric(value: string): number {
+  if (!value) return 0;
+  const cleaned = value.replace(',', '.').trim();
+  const num = parseFloat(cleaned);
+  return Number.isFinite(num) && num >= 0 ? num : 0;
+}
+
+export function formatNumberTR(value: number, maxDecimals = 1): string {
+  if (!Number.isFinite(value)) return '0';
+  return new Intl.NumberFormat('tr-TR', {
+    maximumFractionDigits: maxDecimals,
+  }).format(value);
+}
+
+/** Epley formülü ile tahmini 1RM */
+export function estimateOneRM(weight: number, reps: number): number {
+  if (weight <= 0 || reps <= 0) return 0;
+  if (reps === 1) return weight;
+  return weight * (1 + reps / 30);
+}
+
+/** Belirli bir hareket için en son önceki antrenmandaki setleri bulur (verilen tarihten önceki) */
+export function getPreviousPerformance(
+  workouts: Record<string, WorkoutDay>,
+  normalizedName: string,
+  beforeDateKey: string
+): { date: string; sets: { weight: string; reps: string }[] } | null {
+  const pastDates = Object.keys(workouts)
+    .filter((d) => d < beforeDateKey)
+    .sort((a, b) => (a > b ? -1 : 1));
+
+  for (const d of pastDates) {
+    const day = workouts[d];
+    const match = day?.exercises.find((ex) => ex.normalizedName === normalizedName);
+    if (match && match.sets.length > 0) {
+      const hasAnyValue = match.sets.some(
+        (s) => parseNumeric(s.weight) > 0 || parseNumeric(s.reps) > 0
+      );
+      if (hasAnyValue) {
+        return {
+          date: d,
+          sets: match.sets.map((s) => ({ weight: s.weight, reps: s.reps })),
+        };
+      }
+    }
+  }
+  return null;
+}
+
+/** Mevcut setin önceki performansı geçip geçmediğini kontrol eder */
+export function isBeatingPrevious(
+  currentSet: WorkoutSet,
+  previousSet?: { weight: string; reps: string }
+): boolean {
+  if (!currentSet.completed || !previousSet) return false;
+  const curW = parseNumeric(currentSet.weight);
+  const curR = parseNumeric(currentSet.reps);
+  const prevW = parseNumeric(previousSet.weight);
+  const prevR = parseNumeric(previousSet.reps);
+
+  if (curW <= 0 && curR <= 0) return false;
+  if (prevW <= 0 && prevR <= 0) return false;
+
+  if (curW > prevW && curR >= prevR && curR > 0) return true;
+  if (curW === prevW && curR > prevR) return true;
+  if (curW * curR > prevW * prevR && curW >= prevW) return true;
+  return false;
+}
