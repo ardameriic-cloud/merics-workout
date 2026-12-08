@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { CalendarDays, LineChart, Settings, Users } from 'lucide-react';
 import type { AppTab } from '../types/workout';
@@ -14,6 +14,26 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
   onChangeTab,
   isCoach = false,
 }) => {
+  const [isInputFocused, setIsInputFocused] = useState(false);
+
+  // Mobilde klavye açıldığında (input focus) alt menüyü gizle ki yazılan alanı kapatmasın
+  useEffect(() => {
+    const checkFocus = () => {
+      const el = document.activeElement;
+      const tag = el?.tagName;
+      setIsInputFocused(tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT');
+    };
+    const handleBlur = () => {
+      window.setTimeout(checkFocus, 60);
+    };
+    document.addEventListener('focusin', checkFocus);
+    document.addEventListener('focusout', handleBlur);
+    return () => {
+      document.removeEventListener('focusin', checkFocus);
+      document.removeEventListener('focusout', handleBlur);
+    };
+  }, []);
+
   const tabs: {
     id: AppTab;
     label: string;
@@ -32,10 +52,16 @@ export const FloatingDock: React.FC<FloatingDockProps> = ({
       ];
 
   return (
-    <div className="fixed left-0 right-0 bottom-dock-safe z-30 flex justify-center px-3 pointer-events-none">
+    <div
+      className={`fixed left-0 right-0 bottom-dock-safe z-30 flex justify-center px-3 pointer-events-none transition-all duration-200 ${
+        isInputFocused ? 'opacity-0 translate-y-6' : 'opacity-100 translate-y-0'
+      }`}
+    >
       <nav
         aria-label="Ana Navigasyon"
-        className="pointer-events-auto flex items-center gap-0.5 p-1.5 rounded-full backdrop-blur-2xl bg-[#161522]/88 border border-white/12 shadow-[0_16px_42px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,255,255,0.1)]"
+        className={`${
+          isInputFocused ? 'pointer-events-none' : 'pointer-events-auto'
+        } flex items-center gap-0.5 p-1.5 rounded-full backdrop-blur-2xl bg-[#161522]/88 border border-white/12 shadow-[0_16px_42px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,255,255,0.1)]`}
       >
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;

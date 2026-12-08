@@ -57,7 +57,7 @@ const MainShell: React.FC = () => {
       />
 
       {/* Ana İçerik Konteyneri */}
-      <main className="relative z-10 w-full max-w-[460px] mx-auto px-4 pb-32">
+      <main className="relative z-10 w-full max-w-[460px] mx-auto px-4 pb-36">
         {activeTab === 'weekly' && <WeeklyView />}
         {activeTab === 'students' && isCoach && <StudentsView />}
         {activeTab === 'progress' && <ProgressView />}
