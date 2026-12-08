@@ -1,4 +1,4 @@
-import type { MuscleGroup, WorkoutDay, WorkoutSet } from '../types/workout';
+import type { MuscleGroup, WorkoutDay, WorkoutExercise, WorkoutSet } from '../types/workout';
 
 export function createId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -140,4 +140,40 @@ export function estimateCardioCalories(name: string, minutes: number): number {
   }
 
   return Math.round(minutes * kcalPerMin);
+}
+
+/** Bir idmandaki tüm hareketlerden toplam tahmini kalori (kardiyo + ağırlık setleri) */
+export function estimateWorkoutCalories(exercises: WorkoutExercise[]): {
+  totalCalories: number;
+  cardioCalories: number;
+  strengthCalories: number;
+} {
+  let cardioCalories = 0;
+  let strengthCalories = 0;
+
+  for (const ex of exercises) {
+    const cardio = isCardioExercise(ex.name, ex.muscleGroup);
+    if (cardio) {
+      for (const s of ex.sets) {
+        const mins = parseNumeric(s.reps);
+        if (mins > 0) {
+          cardioCalories += estimateCardioCalories(ex.name, mins);
+        }
+      }
+    } else {
+      for (const s of ex.sets) {
+        const w = parseNumeric(s.weight);
+        const r = parseNumeric(s.reps);
+        if (s.completed || w > 0 || r > 0) {
+          strengthCalories += 6;
+        }
+      }
+    }
+  }
+
+  return {
+    totalCalories: cardioCalories + strengthCalories,
+    cardioCalories,
+    strengthCalories,
+  };
 }

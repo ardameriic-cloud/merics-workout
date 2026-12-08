@@ -8,7 +8,9 @@ import {
   Flame,
   MessageSquare,
   Plus,
+  Ruler,
   ShieldCheck,
+  Trophy,
 } from 'lucide-react';
 import { useWorkoutStore } from '../context/WorkoutContext';
 import {
@@ -28,6 +30,8 @@ import { SyncBadge } from './SyncBadge';
 import { ExerciseCard } from './ExerciseCard';
 import { AddExerciseSheet } from './AddExerciseSheet';
 import { CopyDaySheet } from './CopyDaySheet';
+import { BodyMeasurementsSheet } from './BodyMeasurementsSheet';
+import { WorkoutSummarySheet } from './WorkoutSummarySheet';
 
 export const WeeklyView: React.FC = () => {
   const {
@@ -37,6 +41,7 @@ export const WeeklyView: React.FC = () => {
     preferences,
     syncStatus,
     setDayTitle,
+    setDayMeasurements,
     addExerciseToDay,
     updateExercise,
     moveExercise,
@@ -53,6 +58,8 @@ export const WeeklyView: React.FC = () => {
   );
   const [addSheetOpen, setAddSheetOpen] = useState(false);
   const [copySheetOpen, setCopySheetOpen] = useState(false);
+  const [measurementsSheetOpen, setMeasurementsSheetOpen] = useState(false);
+  const [summarySheetOpen, setSummarySheetOpen] = useState(false);
   const [editingExercise, setEditingExercise] = useState<WorkoutExercise | null>(
     null
   );
@@ -335,20 +342,84 @@ export const WeeklyView: React.FC = () => {
         </div>
       </div>
 
-      {/* Seçili Gün Tarihi & Opsiyonel Gün Başlığı */}
-      <div className="flex items-center justify-between gap-3 px-1">
-        <div className="min-w-0 flex-1">
-          <div className="text-[11px] uppercase tracking-[0.08em] text-[#8E8E93] font-medium">
-            {formatTurkishFullDate(selectedDateKey)}
+      {/* Seçili Gün Tarihi, Gün Başlığı & İsteğe Bağlı Vücut Ölçüleri */}
+      <div className="space-y-2.5 px-1">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] uppercase tracking-[0.08em] text-[#8E8E93] font-medium">
+              {formatTurkishFullDate(selectedDateKey)}
+            </div>
+            <input
+              type="text"
+              value={currentDay?.title ?? ''}
+              onChange={(e) => setDayTitle(selectedDateKey, e.target.value)}
+              placeholder="Gün başlığı ekle (ör. Push A, Sırt & Biceps)"
+              className="w-full mt-0.5 bg-transparent text-white font-semibold tracking-tight placeholder-[#8E8E93]/45 outline-none focus:text-[#A78BFA] transition-colors"
+            />
           </div>
-          <input
-            type="text"
-            value={currentDay?.title ?? ''}
-            onChange={(e) => setDayTitle(selectedDateKey, e.target.value)}
-            placeholder="Gün başlığı ekle (ör. Push A, Sırt & Biceps)"
-            className="w-full mt-0.5 bg-transparent text-white font-semibold tracking-tight placeholder-[#8E8E93]/45 outline-none focus:text-[#409CFF] transition-colors"
-          />
+
+          <button
+            type="button"
+            onClick={() => setMeasurementsSheetOpen(true)}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#171823] hover:bg-[#1E1F2D] border border-white/[0.08] text-[12px] font-medium text-[#00E599] active:scale-[0.95] transition-all"
+          >
+            <Ruler className="w-3.5 h-3.5" />
+            <span>Ölçüler</span>
+          </button>
         </div>
+
+        {/* Girilmiş Vücut Ölçüleri Özeti */}
+        {currentDay?.measurements &&
+          Object.values(currentDay.measurements).some((v) => v && v.trim() !== '') && (
+            <button
+              type="button"
+              onClick={() => setMeasurementsSheetOpen(true)}
+              className="w-full text-left px-3.5 py-2 rounded-2xl bg-[#00E599]/8 border border-[#00E599]/20 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] tabular-nums text-white/90"
+            >
+              {currentDay.measurements.weightKg && (
+                <span>
+                  <strong className="text-[#00E599]">Kilo:</strong>{' '}
+                  {currentDay.measurements.weightKg} kg
+                </span>
+              )}
+              {currentDay.measurements.bodyFatPct && (
+                <span>
+                  <strong className="text-[#00E599]">Yağ:</strong> %
+                  {currentDay.measurements.bodyFatPct}
+                </span>
+              )}
+              {currentDay.measurements.waistCm && (
+                <span>
+                  <strong className="text-[#00E599]">Bel:</strong>{' '}
+                  {currentDay.measurements.waistCm} cm
+                </span>
+              )}
+              {currentDay.measurements.armCm && (
+                <span>
+                  <strong className="text-[#00E599]">Kol:</strong>{' '}
+                  {currentDay.measurements.armCm} cm
+                </span>
+              )}
+              {currentDay.measurements.chestCm && (
+                <span>
+                  <strong className="text-[#00E599]">Göğüs:</strong>{' '}
+                  {currentDay.measurements.chestCm} cm
+                </span>
+              )}
+              {currentDay.measurements.shoulderCm && (
+                <span>
+                  <strong className="text-[#00E599]">Omuz:</strong>{' '}
+                  {currentDay.measurements.shoulderCm} cm
+                </span>
+              )}
+              {currentDay.measurements.legCm && (
+                <span>
+                  <strong className="text-[#00E599]">Bacak:</strong>{' '}
+                  {currentDay.measurements.legCm} cm
+                </span>
+              )}
+            </button>
+          )}
       </div>
 
       {/* Hareket Kartları veya Boş Ekran */}
@@ -463,6 +534,16 @@ export const WeeklyView: React.FC = () => {
               </button>
             )}
           </div>
+
+          {/* İdman Sonu Özeti Butonu */}
+          <button
+            type="button"
+            onClick={() => setSummarySheetOpen(true)}
+            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-[#00E599]/14 hover:bg-[#00E599]/20 border border-[#00E599]/35 text-[#00E599] font-semibold text-[15px] active:scale-[0.97] transition-all"
+          >
+            <Trophy className="w-4 h-4" />
+            <span>İdman Özeti (Kalori & Ölçüler)</span>
+          </button>
         </div>
       )}
 
@@ -493,6 +574,27 @@ export const WeeklyView: React.FC = () => {
         workouts={workouts}
         currentDateKey={selectedDateKey}
         onCopyDay={(sourceDateKey) => copyDayToDate(sourceDateKey, selectedDateKey)}
+      />
+
+      {/* İsteğe Bağlı Vücut Ölçüleri Sheet */}
+      <BodyMeasurementsSheet
+        isOpen={measurementsSheetOpen}
+        onClose={() => setMeasurementsSheetOpen(false)}
+        initial={currentDay?.measurements}
+        dateLabel={formatTurkishFullDate(selectedDateKey)}
+        onSave={(measurements) => setDayMeasurements(selectedDateKey, measurements)}
+      />
+
+      {/* İdman Sonu Özeti Sheet */}
+      <WorkoutSummarySheet
+        isOpen={summarySheetOpen}
+        onClose={() => setSummarySheetOpen(false)}
+        dateLabel={formatTurkishFullDate(selectedDateKey)}
+        dayTitle={currentDay?.title}
+        userName={profile?.displayName}
+        exercises={exercises}
+        measurements={currentDay?.measurements}
+        onEditMeasurements={() => setMeasurementsSheetOpen(true)}
       />
     </div>
   );

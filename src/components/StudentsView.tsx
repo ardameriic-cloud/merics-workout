@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Copy,
   Dumbbell,
+  Flame,
   MessageSquare,
   Search,
   Send,
@@ -24,6 +25,7 @@ import {
 } from '../lib/dateUtils';
 import {
   estimateCardioCalories,
+  estimateWorkoutCalories,
   formatNumberTR,
   isCardioExercise,
   parseNumeric,
@@ -289,16 +291,72 @@ export const StudentsView: React.FC = () => {
 
         {/* Seçili Günün Antrenmanı (Salt-Okunur) */}
         <div className="space-y-3">
-          <div className="px-1">
-            <div className="text-[11px] uppercase tracking-[0.08em] text-[#8E8E93] font-medium">
-              {formatTurkishFullDate(selectedDateKey)}
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div>
+              <div className="text-[11px] uppercase tracking-[0.08em] text-[#8E8E93] font-medium">
+                {formatTurkishFullDate(selectedDateKey)}
+              </div>
+              {dayData?.title && (
+                <div className="text-[16px] font-semibold text-white mt-0.5">
+                  {dayData.title}
+                </div>
+              )}
             </div>
-            {dayData?.title && (
-              <div className="text-[16px] font-semibold text-white mt-0.5">
-                {dayData.title}
+            {dayExercises.length > 0 && (
+              <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FF9F0A]/12 border border-[#FF9F0A]/25 text-[#FFB340] text-[12px] font-bold tabular-nums shrink-0">
+                <Flame className="w-3.5 h-3.5 text-[#FF9F0A]" />
+                <span>{estimateWorkoutCalories(dayExercises).totalCalories} kcal</span>
               </div>
             )}
           </div>
+
+          {dayData?.measurements &&
+            Object.values(dayData.measurements).some((v) => v && v.trim() !== '') && (
+              <div className="px-3.5 py-2 rounded-2xl bg-[#00E599]/8 border border-[#00E599]/20 flex flex-wrap gap-x-3 gap-y-1 text-[12px] tabular-nums text-white/90">
+                {dayData.measurements.weightKg && (
+                  <span>
+                    <strong className="text-[#00E599]">Kilo:</strong>{' '}
+                    {dayData.measurements.weightKg} kg
+                  </span>
+                )}
+                {dayData.measurements.bodyFatPct && (
+                  <span>
+                    <strong className="text-[#00E599]">Yağ:</strong> %
+                    {dayData.measurements.bodyFatPct}
+                  </span>
+                )}
+                {dayData.measurements.waistCm && (
+                  <span>
+                    <strong className="text-[#00E599]">Bel:</strong>{' '}
+                    {dayData.measurements.waistCm} cm
+                  </span>
+                )}
+                {dayData.measurements.armCm && (
+                  <span>
+                    <strong className="text-[#00E599]">Kol:</strong>{' '}
+                    {dayData.measurements.armCm} cm
+                  </span>
+                )}
+                {dayData.measurements.chestCm && (
+                  <span>
+                    <strong className="text-[#00E599]">Göğüs:</strong>{' '}
+                    {dayData.measurements.chestCm} cm
+                  </span>
+                )}
+                {dayData.measurements.shoulderCm && (
+                  <span>
+                    <strong className="text-[#00E599]">Omuz:</strong>{' '}
+                    {dayData.measurements.shoulderCm} cm
+                  </span>
+                )}
+                {dayData.measurements.legCm && (
+                  <span>
+                    <strong className="text-[#00E599]">Bacak:</strong>{' '}
+                    {dayData.measurements.legCm} cm
+                  </span>
+                )}
+              </div>
+            )}
 
           {dayExercises.length === 0 ? (
             <div className="obsidian-card-subtle rounded-2xl p-6 text-center text-[13px] text-[#8E8E93]">

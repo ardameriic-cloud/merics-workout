@@ -98,10 +98,21 @@ export interface WorkoutExercise {
   sets: WorkoutSet[];
 }
 
+export interface BodyMeasurements {
+  weightKg?: string;
+  bodyFatPct?: string;
+  chestCm?: string;
+  waistCm?: string;
+  armCm?: string;
+  shoulderCm?: string;
+  legCm?: string;
+}
+
 export interface WorkoutDay {
   date: string; // YYYY-MM-DD
   title?: string;
   exercises: WorkoutExercise[];
+  measurements?: BodyMeasurements;
   updatedAt: number;
 }
 

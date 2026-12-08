@@ -28,6 +28,7 @@ import {
 import { auth, db, isFirebaseConfigured } from '../lib/firebase';
 import {
   DEFAULT_PREFERENCES,
+  type BodyMeasurements,
   type ExerciseCatalogEntry,
   type MuscleGroup,
   type StudentRecord,
@@ -127,6 +128,7 @@ interface WorkoutContextValue {
 
   // Workout Mutations
   setDayTitle: (dateKey: string, title: string) => void;
+  setDayMeasurements: (dateKey: string, measurements: BodyMeasurements) => void;
   addExerciseToDay: (
     dateKey: string,
     name: string,
@@ -409,7 +411,11 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     async (day: WorkoutDay) => {
       if (!activeUid) return;
       const nextWorkouts = { ...workoutsRef.current };
-      if (day.exercises.length === 0 && !day.title?.trim()) {
+      const hasMeasurements = Boolean(
+        day.measurements &&
+          Object.values(day.measurements).some((v) => v && v.trim() !== '')
+      );
+      if (day.exercises.length === 0 && !day.title?.trim() && !hasMeasurements) {
         delete nextWorkouts[day.date];
         setWorkouts(nextWorkouts);
         writeLS(userKey('workouts', activeUid), nextWorkouts);
@@ -834,6 +840,18 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [persistDay]
   );
 
+  const setDayMeasurements = useCallback(
+    (dateKey: string, measurements: BodyMeasurements) => {
+      const day = getOrCreateDay(dateKey);
+      void persistDay({
+        ...day,
+        measurements,
+        updatedAt: Date.now(),
+      });
+    },
+    [persistDay]
+  );
+
   const addExerciseToDay = useCallback(
     (
       dateKey: string,
@@ -1173,6 +1191,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     mergeLocalToCloud,
     dismissMergePrompt,
     setDayTitle,
+    setDayMeasurements,
     addExerciseToDay,
     updateExercise,
     moveExercise,
