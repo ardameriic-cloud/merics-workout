@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  Flame,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -16,7 +17,12 @@ import {
   type WorkoutExercise,
   type WorkoutSet,
 } from '../types/workout';
-import { isBeatingPrevious } from '../lib/workoutUtils';
+import {
+  estimateCardioCalories,
+  isBeatingPrevious,
+  isCardioExercise,
+  parseNumeric,
+} from '../lib/workoutUtils';
 import { BottomSheet } from './BottomSheet';
 
 interface ExerciseCardProps {
@@ -53,6 +59,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState<boolean>(false);
 
   const badgeStyle = MUSCLE_GROUP_STYLES[exercise.muscleGroup];
+  const isCardio = isCardioExercise(exercise.name, exercise.muscleGroup);
   const totalSetsCount = exercise.sets.length;
   const completedSetsCount = exercise.sets.filter((s) => s.completed).length;
   const completionPct =
@@ -169,7 +176,13 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
         </AnimatePresence>
 
         {/* Set Tablosu Başlıkları */}
-        <div className="grid grid-cols-[28px_1fr_70px_64px_38px] gap-1.5 items-center mt-4 mb-1.5 px-1">
+        <div
+          className={`grid ${
+            isCardio
+              ? 'grid-cols-[28px_64px_1fr_82px_38px]'
+              : 'grid-cols-[28px_1fr_70px_64px_38px]'
+          } gap-1.5 items-center mt-4 mb-1.5 px-1`}
+        >
           <span className="text-[10px] uppercase tracking-[0.08em] text-[#8E8E93] text-center font-medium">
             SET
           </span>
@@ -177,10 +190,10 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
             ÖNCEKİ
           </span>
           <span className="text-[10px] uppercase tracking-[0.08em] text-[#8E8E93] text-center font-medium">
-            {weightUnit}
+            {isCardio ? 'DAKİKA' : weightUnit}
           </span>
           <span className="text-[10px] uppercase tracking-[0.08em] text-[#8E8E93] text-center font-medium">
-            TEKRAR
+            {isCardio ? 'KALORİ' : 'TEKRAR'}
           </span>
           <span className="text-[10px] uppercase tracking-[0.08em] text-[#8E8E93] text-center font-medium">
             ✓
@@ -191,17 +204,28 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
         <div className="space-y-1.5">
           {exercise.sets.map((set, setIdx) => {
             const prevSet = previousSets?.[setIdx];
-            const prevText =
-              prevSet && (prevSet.weight || prevSet.reps)
-                ? `${prevSet.weight || '0'} × ${prevSet.reps || '0'}`
-                : '—';
-            const isPR = isBeatingPrevious(set, prevSet);
+            const prevText = isCardio
+              ? prevSet?.reps
+                ? `${prevSet.reps} dk`
+                : '—'
+              : prevSet && (prevSet.weight || prevSet.reps)
+              ? `${prevSet.weight || '0'} × ${prevSet.reps || '0'}`
+              : '—';
+            const isPR = !isCardio && isBeatingPrevious(set, prevSet);
+            const cardioMinutes = parseNumeric(set.reps);
+            const cardioCalories = isCardio
+              ? estimateCardioCalories(exercise.name, cardioMinutes)
+              : 0;
 
             return (
               <motion.div
                 key={set.id}
                 layout
-                className={`grid grid-cols-[28px_1fr_70px_64px_38px] gap-1.5 items-center px-1 py-1.5 rounded-2xl transition-colors duration-200 ${
+                className={`grid ${
+                  isCardio
+                    ? 'grid-cols-[28px_64px_1fr_82px_38px]'
+                    : 'grid-cols-[28px_1fr_70px_64px_38px]'
+                } gap-1.5 items-center px-1 py-1.5 rounded-2xl transition-colors duration-200 ${
                   set.completed ? 'bg-[#30D158]/10' : 'bg-transparent'
                 }`}
               >
@@ -240,35 +264,64 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
                   )}
                 </div>
 
-                {/* Ağırlık Input */}
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={set.weight}
-                  onChange={(e) => onUpdateSet(set.id, { weight: e.target.value })}
-                  placeholder={prevSet?.weight || '0'}
-                  aria-label={`${setIdx + 1}. set ağırlık`}
-                  className={`w-full h-9 rounded-xl text-center font-semibold tabular-nums outline-none transition-all ${
-                    set.completed
-                      ? 'bg-[#30D158]/15 text-white border border-[#30D158]/25'
-                      : 'bg-[#1C1C24] text-white border border-white/[0.06] focus:ring-1 focus:ring-[#0A84FF]/60'
-                  } placeholder-[#8E8E93]/45`}
-                />
+                {isCardio ? (
+                  <>
+                    {/* Kardiyo Dakika Input */}
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={set.reps}
+                      onChange={(e) => onUpdateSet(set.id, { reps: e.target.value })}
+                      placeholder={prevSet?.reps || '0'}
+                      aria-label={`${setIdx + 1}. set dakika`}
+                      className={`w-full h-9 rounded-xl text-center font-semibold tabular-nums outline-none transition-all ${
+                        set.completed
+                          ? 'bg-[#30D158]/15 text-white border border-[#30D158]/25'
+                          : 'bg-[#1C1C24] text-white border border-white/[0.06] focus:ring-1 focus:ring-[#7C5CFF]/60'
+                      } placeholder-[#8E8E93]/45`}
+                    />
 
-                {/* Tekrar Input */}
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={set.reps}
-                  onChange={(e) => onUpdateSet(set.id, { reps: e.target.value })}
-                  placeholder={prevSet?.reps || '0'}
-                  aria-label={`${setIdx + 1}. set tekrar`}
-                  className={`w-full h-9 rounded-xl text-center font-semibold tabular-nums outline-none transition-all ${
-                    set.completed
-                      ? 'bg-[#30D158]/15 text-white border border-[#30D158]/25'
-                      : 'bg-[#1C1C24] text-white border border-white/[0.06] focus:ring-1 focus:ring-[#0A84FF]/60'
-                  } placeholder-[#8E8E93]/45`}
-                />
+                    {/* Yaktığı Kalori Gösterimi */}
+                    <div className="h-9 rounded-xl bg-[#FF9F0A]/10 border border-[#FF9F0A]/25 flex items-center justify-center gap-1 px-1.5">
+                      <Flame className="w-3.5 h-3.5 text-[#FF9F0A] shrink-0" />
+                      <span className="text-[12px] font-bold tabular-nums text-[#FFB340] truncate">
+                        {cardioCalories > 0 ? `${cardioCalories}` : '—'}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {/* Ağırlık Input */}
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={set.weight}
+                      onChange={(e) => onUpdateSet(set.id, { weight: e.target.value })}
+                      placeholder={prevSet?.weight || '0'}
+                      aria-label={`${setIdx + 1}. set ağırlık`}
+                      className={`w-full h-9 rounded-xl text-center font-semibold tabular-nums outline-none transition-all ${
+                        set.completed
+                          ? 'bg-[#30D158]/15 text-white border border-[#30D158]/25'
+                          : 'bg-[#1C1C24] text-white border border-white/[0.06] focus:ring-1 focus:ring-[#0A84FF]/60'
+                      } placeholder-[#8E8E93]/45`}
+                    />
+
+                    {/* Tekrar Input */}
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={set.reps}
+                      onChange={(e) => onUpdateSet(set.id, { reps: e.target.value })}
+                      placeholder={prevSet?.reps || '0'}
+                      aria-label={`${setIdx + 1}. set tekrar`}
+                      className={`w-full h-9 rounded-xl text-center font-semibold tabular-nums outline-none transition-all ${
+                        set.completed
+                          ? 'bg-[#30D158]/15 text-white border border-[#30D158]/25'
+                          : 'bg-[#1C1C24] text-white border border-white/[0.06] focus:ring-1 focus:ring-[#0A84FF]/60'
+                      } placeholder-[#8E8E93]/45`}
+                    />
+                  </>
+                )}
 
                 {/* Tamamlandı Tik Butonu */}
                 <div className="flex items-center justify-center">

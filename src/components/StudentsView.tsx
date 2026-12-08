@@ -22,7 +22,12 @@ import {
   getWeekDays,
   toDateKey,
 } from '../lib/dateUtils';
-import { formatNumberTR, parseNumeric } from '../lib/workoutUtils';
+import {
+  estimateCardioCalories,
+  formatNumberTR,
+  isCardioExercise,
+  parseNumeric,
+} from '../lib/workoutUtils';
 import { MUSCLE_GROUP_STYLES, type StudentRecord } from '../types/workout';
 
 function computeWeeklyStats(student: StudentRecord, weekAnchor: Date) {
@@ -325,22 +330,29 @@ export const StudentsView: React.FC = () => {
                       <p className="text-[12px] text-[#8E8E93] mt-1">{ex.note}</p>
                     )}
                     <div className="flex flex-wrap gap-1.5 mt-3">
-                      {ex.sets.map((s, idx) => (
-                        <div
-                          key={s.id}
-                          className={`px-2.5 py-1 rounded-xl text-[12px] tabular-nums border ${
-                            s.completed
-                              ? 'bg-[#30D158]/12 border-[#30D158]/30 text-white'
-                              : 'bg-[#1C1C24] border-white/[0.06] text-white/80'
-                          }`}
-                        >
-                          <span className="text-[#8E8E93] mr-1">{idx + 1}.</span>
-                          {s.weight || '0'} × {s.reps || '0'}
-                          {s.completed && (
-                            <Check className="w-3 h-3 inline ml-1 text-[#30D158]" />
-                          )}
-                        </div>
-                      ))}
+                      {ex.sets.map((s, idx) => {
+                        const cardio = isCardioExercise(ex.name, ex.muscleGroup);
+                        const mins = parseNumeric(s.reps);
+                        const kcal = cardio ? estimateCardioCalories(ex.name, mins) : 0;
+                        return (
+                          <div
+                            key={s.id}
+                            className={`px-2.5 py-1 rounded-xl text-[12px] tabular-nums border ${
+                              s.completed
+                                ? 'bg-[#30D158]/12 border-[#30D158]/30 text-white'
+                                : 'bg-[#1C1C24] border-white/[0.06] text-white/80'
+                            }`}
+                          >
+                            <span className="text-[#8E8E93] mr-1">{idx + 1}.</span>
+                            {cardio
+                              ? `${s.reps || '0'} dk${kcal > 0 ? ` • ${kcal} kcal` : ''}`
+                              : `${s.weight || '0'} × ${s.reps || '0'}`}
+                            {s.completed && (
+                              <Check className="w-3 h-3 inline ml-1 text-[#30D158]" />
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>

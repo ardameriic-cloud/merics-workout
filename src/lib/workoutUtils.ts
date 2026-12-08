@@ -1,4 +1,4 @@
-import type { WorkoutDay, WorkoutSet } from '../types/workout';
+import type { MuscleGroup, WorkoutDay, WorkoutSet } from '../types/workout';
 
 export function createId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -81,4 +81,63 @@ export function isBeatingPrevious(
   if (curW === prevW && curR > prevR) return true;
   if (curW * curR > prevW * prevR && curW >= prevW) return true;
   return false;
+}
+
+const CARDIO_KEYWORDS = [
+  'koşu',
+  'treadmill',
+  'yürüyüş',
+  'walk',
+  'bisiklet',
+  'bike',
+  'cycling',
+  'eliptik',
+  'elliptical',
+  'kürek',
+  'rowing',
+  'merdiven',
+  'stairmaster',
+  'kardiyo',
+  'cardio',
+  'burpee',
+  'kettlebell',
+  'ip atlama',
+  'hiit',
+  'sprint',
+  'yüzme',
+  'swim',
+];
+
+export function isCardioExercise(name: string, muscleGroup: MuscleGroup): boolean {
+  if (muscleGroup === 'Diğer') return true;
+  const norm = normalizeExerciseName(name);
+  return CARDIO_KEYWORDS.some((kw) => norm.includes(kw));
+}
+
+export function estimateCardioCalories(name: string, minutes: number): number {
+  if (minutes <= 0) return 0;
+  const norm = normalizeExerciseName(name);
+  let kcalPerMin = 7.5;
+
+  if (norm.includes('koşu') || norm.includes('treadmill') || norm.includes('sprint')) {
+    kcalPerMin = 10.5;
+  } else if (norm.includes('burpee') || norm.includes('hiit') || norm.includes('ip atlama')) {
+    kcalPerMin = 11;
+  } else if (norm.includes('merdiven') || norm.includes('stairmaster')) {
+    kcalPerMin = 9.5;
+  } else if (norm.includes('kettlebell')) {
+    kcalPerMin = 9;
+  } else if (norm.includes('kürek') || norm.includes('rowing')) {
+    kcalPerMin = 8.5;
+  } else if (norm.includes('eliptik') || norm.includes('elliptical')) {
+    kcalPerMin = 8;
+  } else if (norm.includes('eğimli') || norm.includes('incline')) {
+    kcalPerMin = 7;
+  } else if (norm.includes('bisiklet') || norm.includes('bike') || norm.includes('cycling')) {
+    kcalPerMin = 7.5;
+  } else if (norm.includes('yürüyüş') || norm.includes('walk')) {
+    kcalPerMin = 4.5;
+  }
+
+  return Math.round(minutes * kcalPerMin);
 }
