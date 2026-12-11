@@ -20,6 +20,7 @@ import {
   doc,
   getDocs,
   onSnapshot,
+  orderBy,
   query,
   setDoc,
   where,
@@ -29,6 +30,7 @@ import { auth, db, isFirebaseConfigured } from '../lib/firebase';
 import {
   DEFAULT_PREFERENCES,
   type BodyMeasurements,
+  type ChatMessage,
   type ExerciseCatalogEntry,
   type MuscleGroup,
   type StudentRecord,
@@ -111,6 +113,7 @@ interface WorkoutContextValue {
   catalog: Record<string, ExerciseCatalogEntry>;
   preferences: UserPreferences;
   students: StudentRecord[];
+  messages: ChatMessage[];
   pendingMergeCount: number;
 
   // Auth Actions
@@ -123,6 +126,31 @@ interface WorkoutContextValue {
   linkToCoachByCode: (code: string) => Promise<{ ok: boolean; error?: string }>;
   unlinkCoach: () => Promise<void>;
   updateStudentCoachNote: (studentUid: string, note: string) => Promise<void>;
+  sendMessageToCoach: (text: string) => Promise<void>;
+  sendMessageToStudent: (studentUid: string, text: string) => Promise<void>;
+  subscribeStudentMessages: (
+    studentUid: string,
+    cb: (msgs: ChatMessage[]) => void
+  ) => () => void;
+  setStudentDayTitle: (studentUid: string, dateKey: string, title: string) => Promise<void>;
+  assignExerciseToStudent: (
+    studentUid: string,
+    dateKey: string,
+    name: string,
+    muscleGroup: MuscleGroup,
+    sets?: { weight: string; reps: string }[]
+  ) => Promise<void>;
+  updateStudentExerciseSets: (
+    studentUid: string,
+    dateKey: string,
+    exerciseId: string,
+    sets: WorkoutSet[]
+  ) => Promise<void>;
+  deleteStudentExercise: (
+    studentUid: string,
+    dateKey: string,
+    exerciseId: string
+  ) => Promise<void>;
   mergeLocalToCloud: () => Promise<void>;
   dismissMergePrompt: () => void;
 
@@ -178,6 +206,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [catalog, setCatalog] = useState<Record<string, ExerciseCatalogEntry>>({});
   const [preferences, setPreferences] = useState<UserPreferences>(DEFAULT_PREFERENCES);
   const [students, setStudents] = useState<StudentRecord[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
 
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -223,6 +252,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setPreferences(
       readLS<UserPreferences>(userKey('prefs', activeUid), DEFAULT_PREFERENCES)
     );
+    setMessages(readLS<ChatMessage[]>(userKey('messages', activeUid), []));
 
     if (!isFirebaseConfigured) {
       if (activeUid === 'guest') {
@@ -333,11 +363,26 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
     );
 
+    const msgQuery = query(
+      collection(db, 'users', uid, 'messages'),
+      orderBy('createdAt', 'asc')
+    );
+    const unsubMessages = onSnapshot(msgQuery, (snapshot) => {
+      const next: ChatMessage[] = [];
+      snapshot.forEach((docSnap) => {
+        const data = docSnap.data() as ChatMessage;
+        if (data?.id) next.push(data);
+      });
+      setMessages(next);
+      writeLS(userKey('messages', uid), next);
+    });
+
     return () => {
       unsubProfile();
       unsubWorkouts();
       unsubCatalog();
       unsubPrefs();
+      unsubMessages();
     };
   }, [isCloudActive, user]);
 
@@ -372,7 +417,12 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
 
     const q = query(collection(db, 'users'), where('coachId', '==', profile.uid));
+    let workoutUnsubs: (() => void)[] = [];
+
     const unsub = onSnapshot(q, async (snapshot) => {
+      workoutUnsubs.forEach((u) => u());
+      workoutUnsubs = [];
+
       const records: StudentRecord[] = await Promise.all(
         snapshot.docs.map(async (studentDoc) => {
           const sProfile = studentDoc.data() as UserProfile;
@@ -390,13 +440,34 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
             const data = d.data() as ExerciseCatalogEntry;
             if (data?.normalizedName) c[data.normalizedName] = data;
           });
+
+          const wUnsub = onSnapshot(
+            collection(db!, 'users', sProfile.uid, 'workouts'),
+            (liveWSnap) => {
+              const liveW: Record<string, WorkoutDay> = {};
+              liveWSnap.forEach((d) => {
+                const data = d.data() as WorkoutDay;
+                if (data?.date) liveW[data.date] = data;
+              });
+              setStudents((prev) =>
+                prev.map((st) =>
+                  st.profile.uid === sProfile.uid ? { ...st, workouts: liveW } : st
+                )
+              );
+            }
+          );
+          workoutUnsubs.push(wUnsub);
+
           return { profile: sProfile, workouts: w, catalog: c };
         })
       );
       setStudents(records);
     });
 
-    return () => unsub();
+    return () => {
+      workoutUnsubs.forEach((u) => u());
+      unsub();
+    };
   }, [profile, isCloudActive, loadLocalStudents]);
 
   const syncStatus: SyncStatus = useMemo(() => {
@@ -776,6 +847,234 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
     },
     [isCloudActive, loadLocalStudents]
+  );
+
+  // Mesajlaşma (Öğrenci <-> Antrenör)
+  const postMessageToThread = useCallback(
+    async (studentUid: string, text: string) => {
+      const cur = profileRef.current;
+      const trimmed = text.trim();
+      if (!cur || !trimmed) return;
+
+      const msg: ChatMessage = {
+        id: createId(),
+        senderUid: cur.uid,
+        senderName: cur.displayName || cur.username,
+        senderRole: cur.role,
+        text: trimmed,
+        createdAt: Date.now(),
+      };
+
+      if (isCloudActive && db) {
+        await setDoc(
+          doc(db, 'users', studentUid, 'messages', msg.id),
+          sanitizeForFirestore(msg)
+        );
+        return;
+      }
+
+      const existing = readLS<ChatMessage[]>(userKey('messages', studentUid), []);
+      const next = [...existing, msg];
+      writeLS(userKey('messages', studentUid), next);
+      if (cur.uid === studentUid) {
+        setMessages(next);
+      }
+    },
+    [isCloudActive]
+  );
+
+  const sendMessageToCoach = useCallback(
+    async (text: string) => {
+      const cur = profileRef.current;
+      if (!cur || !cur.coachId) return;
+      await postMessageToThread(cur.uid, text);
+    },
+    [postMessageToThread]
+  );
+
+  const sendMessageToStudent = useCallback(
+    async (studentUid: string, text: string) => {
+      await postMessageToThread(studentUid, text);
+    },
+    [postMessageToThread]
+  );
+
+  const subscribeStudentMessages = useCallback(
+    (studentUid: string, cb: (msgs: ChatMessage[]) => void): (() => void) => {
+      if (isCloudActive && db) {
+        const msgQuery = query(
+          collection(db, 'users', studentUid, 'messages'),
+          orderBy('createdAt', 'asc')
+        );
+        return onSnapshot(msgQuery, (snapshot) => {
+          const next: ChatMessage[] = [];
+          snapshot.forEach((docSnap) => {
+            const data = docSnap.data() as ChatMessage;
+            if (data?.id) next.push(data);
+          });
+          cb(next);
+        });
+      }
+
+      const load = () => {
+        cb(readLS<ChatMessage[]>(userKey('messages', studentUid), []));
+      };
+      load();
+      const id = window.setInterval(load, 1000);
+      return () => window.clearInterval(id);
+    },
+    [isCloudActive]
+  );
+
+  // Antrenörün Öğrenciye İdman Yazması
+  const persistStudentDay = useCallback(
+    async (studentUid: string, day: WorkoutDay) => {
+      setStudents((prev) =>
+        prev.map((st) => {
+          if (st.profile.uid !== studentUid) return st;
+          const nextWorkouts = { ...st.workouts };
+          if (day.exercises.length === 0 && !day.title?.trim()) {
+            delete nextWorkouts[day.date];
+          } else {
+            nextWorkouts[day.date] = day;
+          }
+          return { ...st, workouts: nextWorkouts };
+        })
+      );
+
+      if (isCloudActive && db) {
+        if (day.exercises.length === 0 && !day.title?.trim()) {
+          await deleteDoc(doc(db, 'users', studentUid, 'workouts', day.date));
+        } else {
+          await setDoc(
+            doc(db, 'users', studentUid, 'workouts', day.date),
+            sanitizeForFirestore(day)
+          );
+        }
+        return;
+      }
+
+      const existing = readLS<Record<string, WorkoutDay>>(
+        userKey('workouts', studentUid),
+        {}
+      );
+      if (day.exercises.length === 0 && !day.title?.trim()) {
+        delete existing[day.date];
+      } else {
+        existing[day.date] = day;
+      }
+      writeLS(userKey('workouts', studentUid), existing);
+    },
+    [isCloudActive]
+  );
+
+  const getStudentDay = useCallback(
+    (studentUid: string, dateKey: string): WorkoutDay => {
+      if (!isCloudActive) {
+        const stored = readLS<Record<string, WorkoutDay>>(
+          userKey('workouts', studentUid),
+          {}
+        );
+        if (stored[dateKey]) return stored[dateKey];
+      }
+      const st = students.find((s) => s.profile.uid === studentUid);
+      return (
+        st?.workouts[dateKey] ?? {
+          date: dateKey,
+          title: '',
+          exercises: [],
+          updatedAt: Date.now(),
+        }
+      );
+    },
+    [isCloudActive, students]
+  );
+
+  const setStudentDayTitle = useCallback(
+    async (studentUid: string, dateKey: string, title: string) => {
+      const day = getStudentDay(studentUid, dateKey);
+      await persistStudentDay(studentUid, {
+        ...day,
+        title,
+        updatedAt: Date.now(),
+      });
+    },
+    [getStudentDay, persistStudentDay]
+  );
+
+  const assignExerciseToStudent = useCallback(
+    async (
+      studentUid: string,
+      dateKey: string,
+      name: string,
+      muscleGroup: MuscleGroup,
+      initialSets?: { weight: string; reps: string }[]
+    ) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      const day = getStudentDay(studentUid, dateKey);
+      const sets: WorkoutSet[] =
+        initialSets && initialSets.length > 0
+          ? initialSets.map((s) => ({
+              id: createId(),
+              weight: s.weight,
+              reps: s.reps,
+              completed: false,
+            }))
+          : [
+              { id: createId(), weight: '', reps: '', completed: false },
+              { id: createId(), weight: '', reps: '', completed: false },
+              { id: createId(), weight: '', reps: '', completed: false },
+            ];
+
+      const newExercise: WorkoutExercise = {
+        id: createId(),
+        name: trimmed,
+        normalizedName: normalizeExerciseName(trimmed),
+        muscleGroup,
+        assignedByCoach: true,
+        sets,
+      };
+
+      await persistStudentDay(studentUid, {
+        ...day,
+        exercises: [...day.exercises, newExercise],
+        updatedAt: Date.now(),
+      });
+    },
+    [getStudentDay, persistStudentDay]
+  );
+
+  const updateStudentExerciseSets = useCallback(
+    async (
+      studentUid: string,
+      dateKey: string,
+      exerciseId: string,
+      sets: WorkoutSet[]
+    ) => {
+      const day = getStudentDay(studentUid, dateKey);
+      const nextExercises = day.exercises.map((ex) =>
+        ex.id === exerciseId ? { ...ex, sets } : ex
+      );
+      await persistStudentDay(studentUid, {
+        ...day,
+        exercises: nextExercises,
+        updatedAt: Date.now(),
+      });
+    },
+    [getStudentDay, persistStudentDay]
+  );
+
+  const deleteStudentExercise = useCallback(
+    async (studentUid: string, dateKey: string, exerciseId: string) => {
+      const day = getStudentDay(studentUid, dateKey);
+      await persistStudentDay(studentUid, {
+        ...day,
+        exercises: day.exercises.filter((ex) => ex.id !== exerciseId),
+        updatedAt: Date.now(),
+      });
+    },
+    [getStudentDay, persistStudentDay]
   );
 
   const mergeLocalToCloud = useCallback(async () => {
@@ -1178,6 +1477,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     catalog,
     preferences,
     students,
+    messages,
     pendingMergeCount,
     signInUsername,
     registerUsername,
@@ -1188,6 +1488,13 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     linkToCoachByCode,
     unlinkCoach,
     updateStudentCoachNote,
+    sendMessageToCoach,
+    sendMessageToStudent,
+    subscribeStudentMessages,
+    setStudentDayTitle,
+    assignExerciseToStudent,
+    updateStudentExerciseSets,
+    deleteStudentExercise,
     mergeLocalToCloud,
     dismissMergePrompt,
     setDayTitle,

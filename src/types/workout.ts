@@ -95,7 +95,17 @@ export interface WorkoutExercise {
   normalizedName: string;
   muscleGroup: MuscleGroup;
   note?: string;
+  assignedByCoach?: boolean;
   sets: WorkoutSet[];
+}
+
+export interface ChatMessage {
+  id: string;
+  senderUid: string;
+  senderName: string;
+  senderRole: UserRole;
+  text: string;
+  createdAt: number;
 }
 
 export interface BodyMeasurements {

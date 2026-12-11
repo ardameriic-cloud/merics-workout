@@ -116,6 +116,11 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({
                 <span className={`w-1.5 h-1.5 rounded-full ${badgeStyle.dot}`} />
                 {exercise.muscleGroup}
               </span>
+              {exercise.assignedByCoach && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#7C5CFF]/15 border border-[#7C5CFF]/30 text-[#C4B5FD] text-[10px] font-semibold">
+                  Antrenör Programı
+                </span>
+              )}
               {allDone && (
                 <motion.span
                   initial={{ scale: 0.8, opacity: 0 }}

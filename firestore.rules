@@ -16,21 +16,21 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      // Kullanıcı kendi profilini okuyup yazabilir.
-      // Koç kodu sorgusu veya koçun bağlı öğrencilerini listelemesi için giriş yapmış kullanıcılar profilleri okuyabilir.
       allow read: if isSignedIn();
       allow create, delete: if isOwner(userId);
       allow update: if isOwner(userId) ||
         (isCoachOf(userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['coachNote']));
 
       match /workouts/{dateKey} {
-        allow read: if isOwner(userId) || isCoachOf(userId);
-        allow write: if isOwner(userId);
+        allow read, write: if isOwner(userId) || isCoachOf(userId);
       }
 
       match /exerciseCatalog/{exerciseId} {
-        allow read: if isOwner(userId) || isCoachOf(userId);
-        allow write: if isOwner(userId);
+        allow read, write: if isOwner(userId) || isCoachOf(userId);
+      }
+
+      match /messages/{messageId} {
+        allow read, write: if isOwner(userId) || isCoachOf(userId);
       }
 
       match /settings/{settingId} {

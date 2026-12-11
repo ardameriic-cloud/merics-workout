@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -9,9 +9,12 @@ import {
   Copy,
   Dumbbell,
   Flame,
+  MessageCircle,
   MessageSquare,
+  Plus,
   Search,
   Send,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { useWorkoutStore } from '../context/WorkoutContext';
@@ -24,13 +27,21 @@ import {
   toDateKey,
 } from '../lib/dateUtils';
 import {
+  createId,
   estimateCardioCalories,
   estimateWorkoutCalories,
   formatNumberTR,
   isCardioExercise,
   parseNumeric,
 } from '../lib/workoutUtils';
-import { MUSCLE_GROUP_STYLES, type StudentRecord } from '../types/workout';
+import {
+  MUSCLE_GROUP_STYLES,
+  type ChatMessage,
+  type MuscleGroup,
+  type StudentRecord,
+} from '../types/workout';
+import { AddExerciseSheet } from './AddExerciseSheet';
+import { ChatSheet } from './ChatSheet';
 
 function computeWeeklyStats(student: StudentRecord, weekAnchor: Date) {
   const days = getWeekDays(weekAnchor);
@@ -67,8 +78,18 @@ function computeWeeklyStats(student: StudentRecord, weekAnchor: Date) {
 }
 
 export const StudentsView: React.FC = () => {
-  const { profile, students, preferences, updateStudentCoachNote } =
-    useWorkoutStore();
+  const {
+    profile,
+    students,
+    preferences,
+    updateStudentCoachNote,
+    sendMessageToStudent,
+    subscribeStudentMessages,
+    setStudentDayTitle,
+    assignExerciseToStudent,
+    updateStudentExerciseSets,
+    deleteStudentExercise,
+  } = useWorkoutStore();
 
   const [search, setSearch] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
@@ -81,11 +102,26 @@ export const StudentsView: React.FC = () => {
   );
   const [noteDraft, setNoteDraft] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
+  const [assignSheetOpen, setAssignSheetOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [studentMessages, setStudentMessages] = useState<ChatMessage[]>([]);
 
   const selectedStudent = useMemo(
     () => students.find((s) => s.profile.uid === selectedStudentUid) ?? null,
     [students, selectedStudentUid]
   );
+
+  // Seçili öğrencinin mesajlarını gerçek zamanlı dinle
+  useEffect(() => {
+    if (!selectedStudentUid) {
+      setStudentMessages([]);
+      return;
+    }
+    const unsub = subscribeStudentMessages(selectedStudentUid, (msgs) => {
+      setStudentMessages(msgs);
+    });
+    return () => unsub();
+  }, [selectedStudentUid, subscribeStudentMessages]);
 
   const filteredStudents = useMemo(() => {
     const q = search.trim().toLocaleLowerCase('tr-TR');
@@ -142,10 +178,19 @@ export const StudentsView: React.FC = () => {
       window.setTimeout(() => setNoteSaved(false), 2000);
     };
 
+    const handleAssignExercise = (name: string, muscleGroup: MuscleGroup) => {
+      void assignExerciseToStudent(
+        selectedStudent.profile.uid,
+        selectedDateKey,
+        name,
+        muscleGroup
+      );
+    };
+
     return (
       <div className="space-y-5 pt-safe">
-        {/* Üst Geri Barı */}
-        <div className="flex items-center justify-between gap-3">
+        {/* Üst Geri Barı + Mesajlaşma Butonu */}
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -163,9 +208,20 @@ export const StudentsView: React.FC = () => {
               </p>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-[#0A84FF]/15 border border-[#0A84FF]/30 text-[#409CFF] text-[11px] font-semibold shrink-0">
-            İzleme Modu
-          </span>
+
+          <button
+            type="button"
+            onClick={() => setChatOpen(true)}
+            className="relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#7C5CFF]/15 border border-[#7C5CFF]/35 text-[#C4B5FD] text-[12px] font-semibold active:scale-[0.95] transition-all shrink-0"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            <span>Mesajlaş</span>
+            {studentMessages.length > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-[#00E599] text-[#050709] text-[10px] font-bold tabular-nums">
+                {studentMessages.length}
+              </span>
+            )}
+          </button>
         </div>
 
         {/* Antrenör Notu / Geri Bildirim */}
@@ -173,7 +229,7 @@ export const StudentsView: React.FC = () => {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.08em] text-[#8E8E93] font-medium">
               <MessageSquare className="w-3.5 h-3.5 text-[#FFD60A]" />
-              <span>ÖĞRENCİYE ANTRENÖR NOTU</span>
+              <span>SABİT ANTRENÖR NOTU</span>
             </div>
             {noteSaved && (
               <span className="text-[11px] text-[#30D158] font-semibold">
@@ -187,7 +243,7 @@ export const StudentsView: React.FC = () => {
               value={noteDraft}
               onChange={(e) => setNoteDraft(e.target.value)}
               placeholder="Örn: Bu hafta squat derinliğine odaklanalım..."
-              className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-[#1C1C24] border border-white/[0.07] text-white placeholder-[#8E8E93]/55 outline-none focus:ring-1 focus:ring-[#0A84FF]/60"
+              className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-[#1C1C24] border border-white/[0.07] text-white placeholder-[#8E8E93]/55 outline-none focus:ring-1 focus:ring-[#7C5CFF]/60"
             />
             <button
               type="button"
@@ -289,19 +345,28 @@ export const StudentsView: React.FC = () => {
           </div>
         </div>
 
-        {/* Seçili Günün Antrenmanı (Salt-Okunur) */}
+        {/* Seçili Günün Antrenmanı + Antrenör İdman Yazma */}
         <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2 px-1">
-            <div>
+          <div className="flex items-start justify-between gap-2 px-1">
+            <div className="min-w-0 flex-1">
               <div className="text-[11px] uppercase tracking-[0.08em] text-[#8E8E93] font-medium">
                 {formatTurkishFullDate(selectedDateKey)}
               </div>
-              {dayData?.title && (
-                <div className="text-[16px] font-semibold text-white mt-0.5">
-                  {dayData.title}
-                </div>
-              )}
+              <input
+                type="text"
+                value={dayData?.title ?? ''}
+                onChange={(e) =>
+                  void setStudentDayTitle(
+                    selectedStudent.profile.uid,
+                    selectedDateKey,
+                    e.target.value
+                  )
+                }
+                placeholder="Öğrenci için gün başlığı yaz (ör. Push Day)"
+                className="w-full mt-0.5 bg-transparent text-white font-semibold tracking-tight placeholder-[#8E8E93]/45 outline-none focus:text-[#A78BFA]"
+              />
             </div>
+
             {dayExercises.length > 0 && (
               <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FF9F0A]/12 border border-[#FF9F0A]/25 text-[#FFB340] text-[12px] font-bold tabular-nums shrink-0">
                 <Flame className="w-3.5 h-3.5 text-[#FF9F0A]" />
@@ -359,63 +424,250 @@ export const StudentsView: React.FC = () => {
             )}
 
           {dayExercises.length === 0 ? (
-            <div className="obsidian-card-subtle rounded-2xl p-6 text-center text-[13px] text-[#8E8E93]">
-              Bu tarihte kayıtlı antrenman yok.
+            <div className="obsidian-card-subtle rounded-2xl p-6 text-center space-y-3">
+              <p className="text-[13px] text-[#8E8E93]">
+                Bu tarihte kayıtlı antrenman yok. Öğrencine hemen program yazabilirsin.
+              </p>
+              <button
+                type="button"
+                onClick={() => setAssignSheetOpen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-[#7C5CFF] to-[#5B3DF5] text-white text-[13px] font-semibold active:scale-[0.96] transition-all"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Öğrenciye Hareket Yaz</span>
+              </button>
             </div>
           ) : (
-            dayExercises.map((ex) => {
-              const style = MUSCLE_GROUP_STYLES[ex.muscleGroup];
-              return (
-                <div
-                  key={ex.id}
-                  className="obsidian-card rounded-2xl p-4 relative overflow-hidden"
-                >
+            <div className="space-y-3">
+              {dayExercises.map((ex) => {
+                const style = MUSCLE_GROUP_STYLES[ex.muscleGroup];
+                const cardio = isCardioExercise(ex.name, ex.muscleGroup);
+                const doneCount = ex.sets.filter((s) => s.completed).length;
+                const allDone = ex.sets.length > 0 && doneCount === ex.sets.length;
+
+                return (
                   <div
-                    className={`absolute left-0 top-3 bottom-3 w-1 rounded-r-full ${style.bar}`}
-                  />
-                  <div className="pl-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-[15px] font-semibold text-white">
-                        {ex.name}
-                      </h3>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${style.bg} ${style.text} ${style.border}`}
-                      >
-                        {ex.muscleGroup}
-                      </span>
-                    </div>
-                    {ex.note && (
-                      <p className="text-[12px] text-[#8E8E93] mt-1">{ex.note}</p>
-                    )}
-                    <div className="flex flex-wrap gap-1.5 mt-3">
-                      {ex.sets.map((s, idx) => {
-                        const cardio = isCardioExercise(ex.name, ex.muscleGroup);
-                        const mins = parseNumeric(s.reps);
-                        const kcal = cardio ? estimateCardioCalories(ex.name, mins) : 0;
-                        return (
-                          <div
-                            key={s.id}
-                            className={`px-2.5 py-1 rounded-xl text-[12px] tabular-nums border ${
-                              s.completed
-                                ? 'bg-[#30D158]/12 border-[#30D158]/30 text-white'
-                                : 'bg-[#1C1C24] border-white/[0.06] text-white/80'
-                            }`}
-                          >
-                            <span className="text-[#8E8E93] mr-1">{idx + 1}.</span>
-                            {cardio
-                              ? `${s.reps || '0'} dk${kcal > 0 ? ` • ${kcal} kcal` : ''}`
-                              : `${s.weight || '0'} × ${s.reps || '0'}`}
-                            {s.completed && (
-                              <Check className="w-3 h-3 inline ml-1 text-[#30D158]" />
-                            )}
+                    key={ex.id}
+                    className="obsidian-card rounded-2xl p-4 relative overflow-hidden"
+                  >
+                    <div
+                      className={`absolute left-0 top-3 bottom-3 w-1 rounded-r-full ${
+                        allDone ? 'bg-[#30D158]' : style.bar
+                      }`}
+                    />
+                    <div className="pl-2 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="text-[15px] font-semibold text-white truncate">
+                            {ex.name}
+                          </h3>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${style.bg} ${style.text} ${style.border}`}
+                            >
+                              {ex.muscleGroup}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                allDone
+                                  ? 'bg-[#30D158]/15 border-[#30D158]/30 text-[#30D158]'
+                                  : 'bg-white/[0.05] border-white/10 text-[#8E8E93]'
+                              }`}
+                            >
+                              {doneCount}/{ex.sets.length} Yapıldı
+                            </span>
                           </div>
-                        );
-                      })}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void deleteStudentExercise(
+                              selectedStudent.profile.uid,
+                              selectedDateKey,
+                              ex.id
+                            )
+                          }
+                          aria-label="Hareketi Sil"
+                          className="w-8 h-8 rounded-full bg-white/[0.05] hover:bg-[#FF453A]/15 text-[#8E8E93] hover:text-[#FF453A] flex items-center justify-center transition-colors shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      {ex.note && (
+                        <p className="text-[12px] text-[#8E8E93]">{ex.note}</p>
+                      )}
+
+                      {/* Koç Hedef Set Düzenleme + Öğrenci Tamamlama Durumu */}
+                      <div className="space-y-1.5">
+                        {ex.sets.map((s, idx) => {
+                          const mins = parseNumeric(s.reps);
+                          const kcal = cardio ? estimateCardioCalories(ex.name, mins) : 0;
+                          return (
+                            <div
+                              key={s.id}
+                              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl border ${
+                                s.completed
+                                  ? 'bg-[#30D158]/10 border-[#30D158]/25'
+                                  : 'bg-[#171823] border-white/[0.06]'
+                              }`}
+                            >
+                              <span className="w-5 text-center text-[12px] font-semibold tabular-nums text-[#8E8E93]">
+                                {idx + 1}
+                              </span>
+
+                              {cardio ? (
+                                <>
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={s.reps}
+                                    onChange={(e) => {
+                                      const nextSets = ex.sets.map((item) =>
+                                        item.id === s.id
+                                          ? { ...item, reps: e.target.value }
+                                          : item
+                                      );
+                                      void updateStudentExerciseSets(
+                                        selectedStudent.profile.uid,
+                                        selectedDateKey,
+                                        ex.id,
+                                        nextSets
+                                      );
+                                    }}
+                                    placeholder="dk"
+                                    className="w-16 h-8 rounded-lg bg-[#101119] border border-white/[0.07] text-center text-white font-semibold tabular-nums outline-none"
+                                  />
+                                  <span className="text-[11px] text-[#FFB340] font-semibold tabular-nums flex-1">
+                                    {kcal > 0 ? `🔥 ${kcal} kcal` : 'dk'}
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={s.weight}
+                                    onChange={(e) => {
+                                      const nextSets = ex.sets.map((item) =>
+                                        item.id === s.id
+                                          ? { ...item, weight: e.target.value }
+                                          : item
+                                      );
+                                      void updateStudentExerciseSets(
+                                        selectedStudent.profile.uid,
+                                        selectedDateKey,
+                                        ex.id,
+                                        nextSets
+                                      );
+                                    }}
+                                    placeholder={preferences.weightUnit}
+                                    className="w-16 h-8 rounded-lg bg-[#101119] border border-white/[0.07] text-center text-white font-semibold tabular-nums outline-none"
+                                  />
+                                  <span className="text-[#8E8E93] text-[12px]">×</span>
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    value={s.reps}
+                                    onChange={(e) => {
+                                      const nextSets = ex.sets.map((item) =>
+                                        item.id === s.id
+                                          ? { ...item, reps: e.target.value }
+                                          : item
+                                      );
+                                      void updateStudentExerciseSets(
+                                        selectedStudent.profile.uid,
+                                        selectedDateKey,
+                                        ex.id,
+                                        nextSets
+                                      );
+                                    }}
+                                    placeholder="Tekrar"
+                                    className="w-16 h-8 rounded-lg bg-[#101119] border border-white/[0.07] text-center text-white font-semibold tabular-nums outline-none"
+                                  />
+                                  <div className="flex-1" />
+                                </>
+                              )}
+
+                              <span
+                                className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold shrink-0 ${
+                                  s.completed
+                                    ? 'bg-[#30D158]/20 text-[#30D158]'
+                                    : 'bg-white/[0.04] text-[#8E8E93]'
+                                }`}
+                              >
+                                {s.completed ? (
+                                  <span className="inline-flex items-center gap-0.5">
+                                    <Check className="w-3 h-3" /> Yaptı
+                                  </span>
+                                ) : (
+                                  'Bekliyor'
+                                )}
+                              </span>
+
+                              {ex.sets.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const nextSets = ex.sets.filter(
+                                      (item) => item.id !== s.id
+                                    );
+                                    void updateStudentExerciseSets(
+                                      selectedStudent.profile.uid,
+                                      selectedDateKey,
+                                      ex.id,
+                                      nextSets
+                                    );
+                                  }}
+                                  className="w-6 h-6 rounded-md text-[#8E8E93] hover:text-[#FF453A] flex items-center justify-center"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const last = ex.sets[ex.sets.length - 1];
+                          const nextSets = [
+                            ...ex.sets,
+                            {
+                              id: createId(),
+                              weight: last?.weight || '',
+                              reps: last?.reps || '',
+                              completed: false,
+                            },
+                          ];
+                          void updateStudentExerciseSets(
+                            selectedStudent.profile.uid,
+                            selectedDateKey,
+                            ex.id,
+                            nextSets
+                          );
+                        }}
+                        className="w-full py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-[12px] font-semibold text-[#A78BFA] flex items-center justify-center gap-1"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Set Ekle</span>
+                      </button>
                     </div>
                   </div>
-                </div>
-              );
-            })
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => setAssignSheetOpen(true)}
+                className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-gradient-to-r from-[#7C5CFF] to-[#5B3DF5] text-white font-semibold text-[14px] shadow-[0_8px_24px_rgba(124,92,255,0.35)] active:scale-[0.97] transition-all"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Öğrenciye Hareket Yaz</span>
+              </button>
+            </div>
           )}
         </div>
 
@@ -453,6 +705,28 @@ export const StudentsView: React.FC = () => {
             </div>
           </div>
         )}
+
+        {/* Öğrenciye Hareket Yazma Sheet'i */}
+        <AddExerciseSheet
+          isOpen={assignSheetOpen}
+          onClose={() => setAssignSheetOpen(false)}
+          catalog={selectedStudent.catalog}
+          weightUnit={preferences.weightUnit}
+          onSubmit={handleAssignExercise}
+        />
+
+        {/* Öğrenciyle Mesajlaşma Sheet'i */}
+        {profile && (
+          <ChatSheet
+            isOpen={chatOpen}
+            onClose={() => setChatOpen(false)}
+            title={selectedStudent.profile.displayName}
+            subtitle={`@${selectedStudent.profile.username} ile mesajlaşma`}
+            currentUid={profile.uid}
+            messages={studentMessages}
+            onSend={(txt) => sendMessageToStudent(selectedStudent.profile.uid, txt)}
+          />
+        )}
       </div>
     );
   }
@@ -465,7 +739,7 @@ export const StudentsView: React.FC = () => {
           Öğrenciler
         </h1>
         <p className="text-[12px] text-[#8E8E93] font-medium mt-0.5">
-          Bağlı sporcularının antrenmanlarını canlı takip et
+          Program yaz, canlı takip et ve mesajlaş
         </p>
       </header>
 
@@ -519,7 +793,7 @@ export const StudentsView: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Öğrenci ara..."
-            className="w-full pl-10 pr-4 py-3 rounded-2xl bg-[#16161C] border border-white/[0.08] text-white placeholder-[#8E8E93]/60 outline-none focus:ring-1 focus:ring-[#0A84FF]/60 transition-all"
+            className="w-full pl-10 pr-4 py-3 rounded-2xl bg-[#16161C] border border-white/[0.08] text-white placeholder-[#8E8E93]/60 outline-none focus:ring-1 focus:ring-[#7C5CFF]/60 transition-all"
           />
         </div>
       )}

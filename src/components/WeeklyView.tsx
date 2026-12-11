@@ -6,6 +6,7 @@ import {
   Copy,
   Dumbbell,
   Flame,
+  MessageCircle,
   MessageSquare,
   Plus,
   Ruler,
@@ -31,6 +32,7 @@ import { ExerciseCard } from './ExerciseCard';
 import { AddExerciseSheet } from './AddExerciseSheet';
 import { CopyDaySheet } from './CopyDaySheet';
 import { BodyMeasurementsSheet } from './BodyMeasurementsSheet';
+import { ChatSheet } from './ChatSheet';
 import { WorkoutSummarySheet } from './WorkoutSummarySheet';
 
 export const WeeklyView: React.FC = () => {
@@ -39,7 +41,9 @@ export const WeeklyView: React.FC = () => {
     workouts,
     catalog,
     preferences,
+    messages,
     syncStatus,
+    sendMessageToCoach,
     setDayTitle,
     setDayMeasurements,
     addExerciseToDay,
@@ -60,6 +64,7 @@ export const WeeklyView: React.FC = () => {
   const [copySheetOpen, setCopySheetOpen] = useState(false);
   const [measurementsSheetOpen, setMeasurementsSheetOpen] = useState(false);
   const [summarySheetOpen, setSummarySheetOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [editingExercise, setEditingExercise] = useState<WorkoutExercise | null>(
     null
   );
@@ -150,6 +155,19 @@ export const WeeklyView: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {profile?.role === 'student' && profile?.coachId && (
+            <button
+              type="button"
+              onClick={() => setChatOpen(true)}
+              aria-label="Antrenörle Mesajlaş"
+              className="relative w-9 h-9 rounded-full bg-[#7C5CFF]/15 border border-[#7C5CFF]/35 flex items-center justify-center text-[#C4B5FD] active:scale-[0.94] transition-all"
+            >
+              <MessageCircle className="w-4 h-4" />
+              {messages.length > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#00E599] ring-2 ring-[#06070B]" />
+              )}
+            </button>
+          )}
           <SyncBadge status={syncStatus} compact />
 
           <div className="flex items-center rounded-full bg-[#171823] border border-white/[0.08] p-0.5">
@@ -596,6 +614,19 @@ export const WeeklyView: React.FC = () => {
         measurements={currentDay?.measurements}
         onEditMeasurements={() => setMeasurementsSheetOpen(true)}
       />
+
+      {/* Antrenörle Mesajlaşma Sheet */}
+      {profile?.role === 'student' && profile?.coachId && (
+        <ChatSheet
+          isOpen={chatOpen}
+          onClose={() => setChatOpen(false)}
+          title={profile.coachName || 'Antrenör'}
+          subtitle="Antrenörünle birebir mesajlaşma"
+          currentUid={profile.uid}
+          messages={messages}
+          onSend={sendMessageToCoach}
+        />
+      )}
     </div>
   );
 };
